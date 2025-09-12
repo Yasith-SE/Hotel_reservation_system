@@ -5,8 +5,8 @@ import com.jfoenix.controls.JFXComboBox;
 import com.jfoenix.controls.JFXRadioButton;
 import com.jfoenix.controls.JFXTextArea;
 import com.jfoenix.controls.JFXTextField;
+import javafx.beans.Observable;
 import javafx.collections.FXCollections;
-import javafx.collections.ObservableArray;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -19,11 +19,14 @@ import model.RoomDetails;
 
 import java.net.URL;
 import java.sql.*;
+
+
 import java.util.ResourceBundle;
 
 public class RoomManagementFormController implements Initializable {
 
     ObservableList <RoomDetails> roomDetails = FXCollections.observableArrayList();
+    ObservableList <RoomDetails> orderList = FXCollections.observableArrayList();
 
     @FXML
     private JFXRadioButton availableRadio;
@@ -85,11 +88,10 @@ public class RoomManagementFormController implements Initializable {
         String description = txtDescription.getText();
         String roomStatus = checkRoomStatus();
 
-        String SQL = "INSERT INTO rooms(room_number, room_type, price_per_night, description, room_status) VALUES(?,?,?,?,?);";
 
         try {
             Connection connection = DriverManager.getConnection("jdbc:mysql://localhost:3306/hotel_reservation","root","1234");
-            PreparedStatement preparedStatement = connection.prepareStatement(SQL);
+            PreparedStatement preparedStatement = connection.prepareStatement("INSERT INTO rooms(room_number, room_type, price_per_night, description, room_status) VALUES(?,?,?,?,?);");
 
             preparedStatement.setObject(1,roomNumber);
             preparedStatement.setObject(2,roomType);
@@ -105,6 +107,13 @@ public class RoomManagementFormController implements Initializable {
             throw new RuntimeException(e);
         }
 
+        txtRoomNumber.setText(null);
+        roomTypeCombo.getSelectionModel().clearSelection();
+        txtPricePerNight.setText(null);
+        txtDescription.setText(null);
+        availableRadio.setSelected(false);
+        unavailableRadio.setSelected(false);
+        maintenanceRadio.setSelected(false);
 
     }
 
@@ -122,10 +131,47 @@ public class RoomManagementFormController implements Initializable {
 
     @FXML
     void btnDeleteOnAction(ActionEvent event) {
+
+        try {
+            Connection connection = DriverManager.getConnection("jdbc:mysql://localhost:3306/hotel_reservation","root","1234");
+            PreparedStatement preStatement = connection.prepareStatement("DELETE FROM rooms WHERE room_number = ?");
+            preStatement.setObject(1,txtRoomNumber.getText());
+            preStatement.executeUpdate();
+
+            loadRoomDetails();
+
+        } catch (SQLException e) {
+
+        }
+
     }
 
     @FXML
     void btnUpdateOnAction(ActionEvent event) {
+//        int roomNumber = Integer.parseInt(txtRoomNumber.getText());
+//        String roomType = roomTypeCombo.getValue();
+//        double pricePerNight = Double.parseDouble(txtPricePerNight.getText());
+//        String description = txtDescription.getText();
+//        String roomSelect = checkRoomStatus();
+//
+//        String Sqll = "UPDATE rooms SET room_number = ?, room_type = ?, price_per_night = ?, description = ?, room_status = ? WHERE customer_id";
+//        try {
+//            Connection connection = DriverManager.getConnection("jdbc:mysql://localhost:3306/hotel_reservation","root","1234");
+//            PreparedStatement preparedStatement = connection.prepareStatement(Sqll);
+//
+//            preparedStatement.setObject(1,roomNumber);
+//            preparedStatement.setObject(2,roomType);
+//            preparedStatement.setObject(3,pricePerNight);
+//            preparedStatement.setObject(4,description);
+//            preparedStatement.setObject(5,roomSelect);
+//
+//            preparedStatement.executeUpdate();
+//
+//        } catch (SQLException e) {
+//            throw new RuntimeException(e);
+//        }
+
+
     }
 
     @Override
@@ -141,26 +187,56 @@ public class RoomManagementFormController implements Initializable {
 //        ----------------------------------------
 
 //        ------set toggleGroup for radiobuttons------
-        ToggleGroup roomStstusToggleGroup = new ToggleGroup();
+        ToggleGroup roomStatusToggleGroup = new ToggleGroup();
 
-        availableRadio.setToggleGroup(roomStstusToggleGroup);
-        unavailableRadio.setToggleGroup(roomStstusToggleGroup);
+        availableRadio.setToggleGroup(roomStatusToggleGroup);
+        unavailableRadio.setToggleGroup(roomStatusToggleGroup);
+        maintenanceRadio.setToggleGroup(roomStatusToggleGroup);
 //        --------------------------------------------
 
 //        ------set table details----------
+
+
+
         colRoomNumber.setCellValueFactory(new PropertyValueFactory<>("roomNumber"));
         colRoomType.setCellValueFactory(new PropertyValueFactory<>("roomType"));
         colPricePerNight.setCellValueFactory(new PropertyValueFactory<>("pricePerNight"));
         colDescription.setCellValueFactory(new PropertyValueFactory<>("description"));
         colRoomStatus.setCellValueFactory(new PropertyValueFactory<>("roomStatus"));
 
-        tblRoomDetails.setItems(loadRoomDetails());
+        loadRoomDetails();
 
-//        ------------------------------------
+        tblRoomDetails.getSelectionModel().selectedItemProperty().addListener((observable,oldValue,newValue) -> {
+            if(newValue != null){
+                setSelectedValue(newValue);
+            }
+        });
 
     }
 
-    private ObservableList<RoomDetails> loadRoomDetails(){
+    //----------------------------------------------------------
+    private void setSelectedValue(RoomDetails selectedValue){
+        txtRoomNumber.setText(String.valueOf(selectedValue.getRoomNumber()));
+        roomTypeCombo.setValue(selectedValue.getRoomType());
+        txtPricePerNight.setText(String.valueOf(selectedValue.getPricePerNight()));
+        txtDescription.setText(selectedValue.getDescription());
+
+        if(selectedValue.getRoomStatus().equals("Available")){
+            availableRadio.setSelected(true);
+        }
+        if(selectedValue.getRoomStatus().equals("Booked")){
+            unavailableRadio.setSelected(true);
+        }
+        if(selectedValue.getRoomStatus().equals("Maintenance")){
+            maintenanceRadio.setSelected(true);
+        }
+
+
+    }
+
+    private void loadRoomDetails(){
+
+        roomDetails.clear();
 
         try {
             Connection connection = DriverManager.getConnection("jdbc:mysql://localhost:3306/hotel_reservation","root","1234");
@@ -183,7 +259,7 @@ public class RoomManagementFormController implements Initializable {
             throw new RuntimeException(e);
         }
 
-        return roomDetails;
+        tblRoomDetails.setItems(roomDetails);
     }
 
     private String checkRoomStatus(){
